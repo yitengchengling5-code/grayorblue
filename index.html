@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>青とグレーの境界テスト</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+  }
+  body {
+    background: hsl(215, 55%, 50%);
+    transition: background-color 0.35s ease;
+  }
+  #ui {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #top-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 20px;
+  }
+  #progress {
+    background: rgba(0,0,0,0.35);
+    color: #fff;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 20px;
+  }
+  #controls {
+    display: flex;
+    gap: 16px;
+    padding: 24px;
+    pointer-events: auto;
+  }
+  .choice-btn {
+    flex: 1;
+    height: 56px;
+    font-size: 17px;
+    border: none;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.85);
+    color: #222;
+    cursor: pointer;
+  }
+  .choice-btn:active {
+    transform: scale(0.98);
+    background: rgba(255,255,255,0.95);
+  }
+  #result {
+    position: fixed;
+    inset: 0;
+    background: #f4f3ef;
+    color: #222;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+    text-align: center;
+    overflow-y: auto;
+  }
+  #result.show { display: flex; }
+  #result h1 {
+    font-size: 20px;
+    font-weight: 500;
+    margin: 0 0 20px;
+  }
+  .stat-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 20px;
+    width: 100%;
+    max-width: 360px;
+  }
+  .stat-card {
+    flex: 1;
+    background: #fff;
+    border: 1px solid #ddd9cf;
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .stat-card p:first-child {
+    font-size: 12px;
+    color: #777;
+    margin: 0 0 6px;
+  }
+  .stat-card p:last-child {
+    font-size: 20px;
+    font-weight: 500;
+    margin: 0;
+  }
+  #stat-slope-desc {
+    font-size: 11px !important;
+    font-weight: 400 !important;
+    color: #888;
+    margin: 6px 0 0 !important;
+    line-height: 1.4;
+  }
+  #plane-block {
+    width: 100%;
+    max-width: 360px;
+    margin-bottom: 8px;
+  }
+  #plane {
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 1px solid #ddd9cf;
+    display: block;
+  }
+  #plane-axis-x {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #999;
+  }
+  #plane-caption {
+    font-size: 12px;
+    color: #888;
+    margin: 8px 0 0;
+    line-height: 1.6;
+  }
+  #plane-legend {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin: 10px 0 0;
+    font-size: 11px;
+    color: #666;
+  }
+  #plane-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  #plane-legend .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .dot-user { background: #222; }
+  .dot-pop { background: #d85a30; }
+  #detail-list {
+    width: 100%;
+    max-width: 360px;
+    margin: 18px 0 0;
+    text-align: left;
+    font-size: 12px;
+    color: #555;
+    border-top: 1px solid #e3e0d6;
+    padding-top: 10px;
+  }
+  #detail-list .row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+  }
+  #percentile-text {
+    font-size: 14px;
+    line-height: 1.7;
+    max-width: 340px;
+    color: #444;
+    margin: 20px 0 8px;
+  }
+  #data-note {
+    font-size: 11px;
+    color: #999;
+    margin: 0 0 20px;
+  }
+  #retry-btn {
+    height: 46px;
+    padding: 0 28px;
+    font-size: 15px;
+    border: none;
+    border-radius: 10px;
+    background: #222;
+    color: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  #reset-mask {
+    position: fixed;
+    inset: 0;
+    display: none;
+    background: repeating-linear-gradient(
+      100deg,
+      #ff3b30 0%, #ff9500 8%, #ffd60a 16%, #34c759 24%,
+      #00c7be 32%, #0a84ff 40%, #5e5ce6 48%, #af52de 56%,
+      #ff3b30 64%
+    );
+    background-size: 240% 240%;
+  }
+  #reset-mask.spin {
+    display: block;
+    animation: rainbow-swirl 0.7s linear;
+  }
+  @keyframes rainbow-swirl {
+    from { background-position: 0% 0%; }
+    to   { background-position: 100% 40%; }
+  }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <div id="top-bar"><span id="progress">1 / 30</span></div>
+  <div id="controls">
+    <button class="choice-btn" id="btn-blue">青</button>
+    <button class="choice-btn" id="btn-gray">グレー</button>
+  </div>
+</div>
+
+<div id="reset-mask"></div>
+
+<div id="result">
+  <h1>結果</h1>
+  <div class="stat-row">
+    <div class="stat-card">
+      <p>平均境界(彩度)</p>
+      <p id="stat-avg">-</p>
+    </div>
+    <div class="stat-card">
+      <p>明度による傾き</p>
+      <p id="stat-slope">-</p>
+      <p id="stat-slope-desc"></p>
+    </div>
+  </div>
+
+  <div id="plane-block">
+    <canvas id="plane" width="300" height="200"></canvas>
+    <div id="plane-axis-x"><span>彩度 0%</span><span>彩度 100%</span></div>
+    <p id="plane-caption">縦軸は明度(上が明るい、下が暗い)。点はそれぞれの明度で「青」から「グレー」に切り替わった彩度です。</p>
+    <div id="plane-legend">
+      <span><span class="dot dot-user"></span>あなた</span>
+      <span id="legend-pop" style="display:none;"><span class="dot dot-pop"></span>みんなの平均</span>
+    </div>
+  </div>
+
+  <div id="detail-list"></div>
+
+  <p id="percentile-text"></p>
+  <p id="data-note"></p>
+  <button id="retry-btn">もう一度試す</button>
+</div>
+
+<script>
+(function () {
+  const HUE = 215;
+  const LIGHTNESS_LEVELS = [25, 37, 50, 63, 75];
+  const TRIALS_PER_LEVEL = 6;
+  const TOTAL_TRIALS = LIGHTNESS_LEVELS.length * TRIALS_PER_LEVEL;
+  const RESET_MS = 700;
+  const MIN_SAMPLES = 5;
+
+  // 明度レベルごとに独立したステアケース(彩度の階段法)の状態を持つ
+  const levels = LIGHTNESS_LEVELS.map(function (L) {
+    return { L: L, s: 50, step: 22, lastDir: null, history: [] };
+  });
+
+  // トライアルの出現順をシャッフルして、明度レベルを混ぜて出題する
+  let trialOrder = [];
+  levels.forEach(function (lv, idx) {
+    for (let i = 0; i < TRIALS_PER_LEVEL; i++) trialOrder.push(idx);
+  });
+  for (let i = trialOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = trialOrder[i]; trialOrder[i] = trialOrder[j]; trialOrder[j] = tmp;
+  }
+
+  let trial = 0;
+  let locked = false;
+
+  const body = document.body;
+  const progress = document.getElementById('progress');
+  const btnBlue = document.getElementById('btn-blue');
+  const btnGray = document.getElementById('btn-gray');
+  const controls = document.getElementById('controls');
+  const result = document.getElementById('result');
+  const retryBtn = document.getElementById('retry-btn');
+  const resetMask = document.getElementById('reset-mask');
+
+  function currentLevel() {
+    return levels[trialOrder[trial]];
+  }
+
+  function paint() {
+    const lv = currentLevel();
+    body.style.background = 'hsl(' + HUE + ',' + lv.s + '%,' + lv.L + '%)';
+    progress.textContent = (trial + 1) + ' / ' + TOTAL_TRIALS;
+  }
+
+  // 次の色を出す前に、動く虹色のマスクを一瞬挟む。
+  // 全色相を等しく通過させることで、特定の色(グレーなど)に判断が
+  // 引っ張られる順応・残像効果をできるだけ均等にリセットする。
+  function resetThenPaint() {
+    locked = true;
+    controls.style.pointerEvents = 'none';
+    resetMask.classList.remove('spin');
+    void resetMask.offsetWidth;
+    resetMask.classList.add('spin');
+    setTimeout(function () {
+      resetMask.classList.remove('spin');
+      paint();
+      locked = false;
+      controls.style.pointerEvents = 'auto';
+    }, RESET_MS);
+  }
+
+  function respond(answer) {
+    if (locked) return;
+    const lv = currentLevel();
+    lv.history.push(lv.s);
+    const dir = answer === 'blue' ? -1 : 1;
+    if (lv.lastDir !== null && dir !== lv.lastDir) {
+      lv.step = Math.max(lv.step / 2, 2);
+    }
+    lv.lastDir = dir;
+    lv.s = Math.min(100, Math.max(0, lv.s + dir * lv.step));
+    trial++;
+    if (trial >= TOTAL_TRIALS) {
+      finish();
+    } else {
+      resetThenPaint();
+    }
+  }
+
+  // サーバー(Vercel の /api/results, Vercel KV バックエンド)に結果を送る。
+  // デプロイ前のローカルプレビューなどで /api が存在しない場合は
+  // fetch が失敗するので、その場合は false を返してフォールバックさせる。
+  async function saveResult(points) {
+    try {
+      const res = await fetch('/api/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ points: points })
+      });
+      return res.ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function loadPopulation() {
+    try {
+      const res = await fetch('/api/results', { method: 'GET' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return Array.isArray(data.submissions) ? data.submissions : [];
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r, g, b;
+    if (h < 60) { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    return [
+      Math.round((r + m) * 255),
+      Math.round((g + m) * 255),
+      Math.round((b + m) * 255)
+    ];
+  }
+
+  function drawPlane(userPoints, popPoints) {
+    const canvas = document.getElementById('plane');
+    const w = canvas.width, h = canvas.height;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    for (let py = 0; py < h; py++) {
+      const light = 100 - (py / (h - 1)) * 100;
+      for (let px = 0; px < w; px++) {
+        const sat = (px / (w - 1)) * 100;
+        const rgb = hslToRgb(HUE, sat, light);
+        const idx = (py * w + px) * 4;
+        img.data[idx] = rgb[0];
+        img.data[idx + 1] = rgb[1];
+        img.data[idx + 2] = rgb[2];
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    function toXY(pt) {
+      return [(pt.boundary / 100) * w, (1 - pt.L / 100) * h];
+    }
+
+    function drawCurve(points, strokeColor, dotColor) {
+      if (points.length === 0) return;
+      const sorted = points.slice().sort(function (a, b) { return a.L - b.L; });
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      sorted.forEach(function (pt, i) {
+        const xy = toXY(pt);
+        if (i === 0) ctx.moveTo(xy[0], xy[1]); else ctx.lineTo(xy[0], xy[1]);
+      });
+      ctx.stroke();
+      sorted.forEach(function (pt) {
+        const xy = toXY(pt);
+        ctx.beginPath();
+        ctx.fillStyle = '#fff';
+        ctx.arc(xy[0], xy[1], 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = dotColor;
+        ctx.arc(xy[0], xy[1], 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    if (popPoints && popPoints.length > 0) {
+      drawCurve(popPoints, 'rgba(216,90,48,0.9)', '#d85a30');
+    }
+    drawCurve(userPoints, 'rgba(255,255,255,0.9)', '#222');
+  }
+
+  function renderDetailList(userPoints) {
+    const list = document.getElementById('detail-list');
+    list.innerHTML = '';
+    userPoints
+      .slice()
+      .sort(function (a, b) { return a.L - b.L; })
+      .forEach(function (pt) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = '<span>明度 ' + pt.L + '%</span><span>彩度 ' + pt.boundary + '%</span>';
+        list.appendChild(row);
+      });
+  }
+
+  async function finish() {
+    const userPoints = levels.map(function (lv) {
+      const tail = lv.history.slice(-4);
+      const boundary = Math.round(tail.reduce(function (a, b) { return a + b; }, 0) / tail.length);
+      return { L: lv.L, boundary: boundary };
+    });
+
+    document.getElementById('ui').style.display = 'none';
+    result.classList.add('show');
+
+    const avg = Math.round(userPoints.reduce(function (a, p) { return a + p.boundary; }, 0) / userPoints.length);
+    document.getElementById('stat-avg').textContent = avg + '%';
+
+    const byLight = userPoints.slice().sort(function (a, b) { return a.L - b.L; });
+    const b0 = byLight[0].boundary;
+    const bMid = byLight[Math.floor(byLight.length / 2)].boundary;
+    const bEnd = byLight[byLight.length - 1].boundary;
+
+    // linear: 明度の両端での境界の差(単調傾向の強さ)
+    // curve : 両端を結ぶ直線に対する中間点のずれ(U/逆U字の強さ)
+    const linear = bEnd - b0;
+    const curve = bMid - (b0 + bEnd) / 2;
+    const THRESH = 4;
+
+    const factions = {
+      deepSea:  { name: '深海派', desc: '暗い色ほど青く見える' },
+      blueSky:  { name: '青空派', desc: '明るい色ほど青く見える' },
+      classic:  { name: '純青派', desc: '中間の明るさが最も青く見える' },
+      poles:    { name: '星空派', desc: '明暗どちらの色も青く見える' },
+      unshaken: { name: '一貫派', desc: '明るさに左右されない' }
+    };
+
+    let faction;
+    if (Math.abs(linear) <= THRESH && Math.abs(curve) <= THRESH) {
+      faction = factions.unshaken;
+    } else if (Math.abs(linear) >= Math.abs(curve)) {
+      faction = linear > 0 ? factions.deepSea : factions.blueSky;
+    } else {
+      faction = curve < 0 ? factions.classic : factions.poles;
+    }
+    document.getElementById('stat-slope').textContent = faction.name;
+    document.getElementById('stat-slope-desc').textContent = faction.desc;
+
+    renderDetailList(userPoints);
+
+    const saved = await saveResult(userPoints);
+    const submissions = await loadPopulation();
+
+    const noteEl = document.getElementById('data-note');
+    const percentileEl = document.getElementById('percentile-text');
+    const legendPop = document.getElementById('legend-pop');
+
+    if (submissions && submissions.length >= MIN_SAMPLES) {
+      const popPointsByLevel = LIGHTNESS_LEVELS.map(function (L) {
+        const vals = [];
+        submissions.forEach(function (sub) {
+          if (!Array.isArray(sub)) return;
+          const match = sub.find(function (p) { return p.L === L; });
+          if (match && typeof match.boundary === 'number') vals.push(match.boundary);
+        });
+        return { L: L, values: vals };
+      });
+
+      const popPoints = popPointsByLevel
+        .filter(function (p) { return p.values.length > 0; })
+        .map(function (p) {
+          return { L: p.L, boundary: Math.round(p.values.reduce(function (a, b) { return a + b; }, 0) / p.values.length) };
+        });
+
+      drawPlane(userPoints, popPoints);
+      legendPop.style.display = '';
+
+      const midLevel = LIGHTNESS_LEVELS[Math.floor(LIGHTNESS_LEVELS.length / 2)];
+      const midEntry = popPointsByLevel.find(function (p) { return p.L === midLevel; });
+      const midValues = midEntry ? midEntry.values : [];
+      const midUser = userPoints.find(function (p) { return p.L === midLevel; }).boundary;
+
+      if (midValues.length >= MIN_SAMPLES) {
+        const lower = midValues.filter(function (v) { return v < midUser; }).length;
+        const pct = Math.round((lower / midValues.length) * 100);
+        const clamped = Math.min(99, Math.max(1, pct));
+        let msg;
+        if (clamped < 50) {
+          msg = '標準的な明るさ(明度' + midLevel + '%)で比べると、実際にテストを受けた ' + midValues.length + ' 人のうち、あなたより青派だった人は ' + (100 - clamped) + '% でした。';
+        } else {
+          msg = '標準的な明るさ(明度' + midLevel + '%)で比べると、実際にテストを受けた ' + midValues.length + ' 人のうち、' + clamped + '% はあなたよりグレー派でした。';
+        }
+        percentileEl.style.display = '';
+        percentileEl.textContent = msg;
+      } else {
+        percentileEl.style.display = 'none';
+      }
+      noteEl.textContent = '実データ(提出 ' + submissions.length + ' 件)に基づく比較です。';
+    } else {
+      drawPlane(userPoints, []);
+      legendPop.style.display = 'none';
+      percentileEl.style.display = 'none';
+      if (submissions === null) {
+        noteEl.textContent = 'サーバーに接続できませんでした。他の人との比較は表示できません。';
+      } else {
+        noteEl.textContent = 'まだデータが十分に集まっていません(現在 ' + submissions.length + ' 件)。もう少し集まったら、他の人との比較を表示します。' + (saved ? ' あなたの結果は保存されました。' : '');
+      }
+    }
+  }
+
+  btnBlue.addEventListener('click', function () { respond('blue'); });
+  btnGray.addEventListener('click', function () { respond('gray'); });
+  retryBtn.addEventListener('click', function () {
+    levels.forEach(function (lv) {
+      lv.s = 50; lv.step = 22; lv.lastDir = null; lv.history = [];
+    });
+    trialOrder = [];
+    levels.forEach(function (lv, idx) {
+      for (let i = 0; i < TRIALS_PER_LEVEL; i++) trialOrder.push(idx);
+    });
+    for (let i = trialOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = trialOrder[i]; trialOrder[i] = trialOrder[j]; trialOrder[j] = tmp;
+    }
+    trial = 0;
+    result.classList.remove('show');
+    document.getElementById('ui').style.display = 'flex';
+    paint();
+  });
+
+  paint();
+})();
+</script>
+
+</body>
+</html>
